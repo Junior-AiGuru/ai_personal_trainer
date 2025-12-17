@@ -1,0 +1,62 @@
+from angle_calculator import AngleCalculator
+from angle_smoother import AngleSmoother
+import mediapipe as mp
+
+mp_pose = mp.solutions.pose
+
+
+class SquatCounter:
+    def __init__(self):
+        self.count = 0
+        self.stage = None
+        # السكوات حركة أبطأ فـ window أكبر شوية
+        self.smoother = AngleSmoother(window_size=10)
+
+    def update(self, landmarks):
+
+
+        hipL = [
+            landmarks[mp_pose.PoseLandmark.LEFT_HIP.value].x,
+            landmarks[mp_pose.PoseLandmark.LEFT_HIP.value].y
+        ]
+        kneeL = [
+            landmarks[mp_pose.PoseLandmark.LEFT_KNEE.value].x,
+            landmarks[mp_pose.PoseLandmark.LEFT_KNEE.value].y
+        ]
+        ankleL = [
+            landmarks[mp_pose.PoseLandmark.LEFT_ANKLE.value].x,
+            landmarks[mp_pose.PoseLandmark.LEFT_ANKLE.value].y
+        ]
+        angleL = AngleCalculator.calculate_angle(hipL, kneeL, ankleL)
+
+
+        hipR = [
+            landmarks[mp_pose.PoseLandmark.RIGHT_HIP.value].x,
+            landmarks[mp_pose.PoseLandmark.RIGHT_HIP.value].y
+        ]
+        kneeR = [
+            landmarks[mp_pose.PoseLandmark.RIGHT_KNEE.value].x,
+            landmarks[mp_pose.PoseLandmark.RIGHT_KNEE.value].y
+        ]
+        ankleR = [
+            landmarks[mp_pose.PoseLandmark.RIGHT_ANKLE.value].x,
+            landmarks[mp_pose.PoseLandmark.RIGHT_ANKLE.value].y
+        ]
+        angleR = AngleCalculator.calculate_angle(hipR, kneeR, ankleR)
+
+        # متوسط زاوية الركبتين
+        avg_angle = (angleL + angleR) / 2
+
+
+        
+        smooth_angle = self.smoother.smooth(avg_angle)
+
+
+        if smooth_angle < 140:
+            self.stage = "down"
+
+        if smooth_angle > 160 and self.stage == "down":
+            self.stage = "up"
+            self.count += 1
+
+        return smooth_angle, self.count, kneeL
